@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -13,8 +14,8 @@ import (
 )
 
 const (
-	groupFile  = "/etc/group"
-	passwdFile = "/etc/passwd"
+	defaultGroupFile = "/etc/group"
+	passwdFile       = "/etc/passwd"
 )
 
 // groupMembers returns the sorted, de-duplicated members of the named group,
@@ -60,7 +61,7 @@ func realNames(r io.Reader) (map[string]string, error) {
 	return names, scanner.Err()
 }
 
-func run(group string, out io.Writer) error {
+func run(groupFile, group string, out io.Writer) error {
 	gf, err := os.Open(groupFile)
 	if err != nil {
 		return err
@@ -96,11 +97,17 @@ func run(group string, out io.Writer) error {
 }
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Fprintf(os.Stderr, "Usage: %s <group>\n", os.Args[0])
+	groupFile := flag.String("groupfile", defaultGroupFile, "read group members from `file`")
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [-groupfile file] <group>\n", os.Args[0])
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+	if flag.NArg() != 1 {
+		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(os.Args[1], os.Stdout); err != nil {
+	if err := run(*groupFile, flag.Arg(0), os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "group_members:", err)
 		os.Exit(1)
 	}
